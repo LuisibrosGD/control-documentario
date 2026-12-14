@@ -8,7 +8,7 @@
     "skipLibCheck": true,
     "noEmit": true,
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
-    "types": ["vitest/globals", "@testing-library/jest-dom", "node"]
+    "types": ["vitest/globals", "@testing-library/jest-dom", "node", "vite/client", "google-apps-script"]
   },
-  "include": ["client/src", "shared", "tests"]
+  "include": ["client/src", "shared", "server", "tests"]
 }

@@ -3,10 +3,7 @@
 // funciones declaradas en el nivel superior).
 import { build } from 'esbuild';
 import { readFileSync, writeFileSync } from 'node:fs';
-
-export function nombresExportados(fuente) {
-  return [...fuente.matchAll(/^export function (\w+)/gm)].map((m) => m[1]);
-}
+import { nombresExportados } from './nombres.mjs';
 
 const resultado = await build({
   entryPoints: ['server/main.ts'],
