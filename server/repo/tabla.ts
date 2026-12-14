@@ -47,9 +47,18 @@ export class Tabla<T extends object> {
     return o as T;
   }
 
+  /**
+   * El texto se escribe con apóstrofo inicial para que Sheets lo guarde literal:
+   * sin fórmulas inyectadas (=…), sin convertir '1/2' en fecha ni '0' en número.
+   * Las fechas van sin apóstrofo para que Sheets las guarde como fecha.
+   */
   private aFila(encabezado: string[], obj: T): unknown[] {
     const o = obj as Record<string, unknown>;
-    return encabezado.map((h) => o[h] ?? '');
+    return encabezado.map((h) => {
+      const v = o[h] ?? '';
+      const esFecha = this.camposFecha.includes(h as keyof T);
+      return typeof v === 'string' && v !== '' && !esFecha ? `'${v}` : v;
+    });
   }
 
   todos(): T[] {

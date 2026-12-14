@@ -1,4 +1,4 @@
-import { normalizarCodigo, siguienteNumeroTransmittal } from '../../shared/reglas';
+import { MAX_COMENTARIO, normalizarCodigo, siguienteNumeroTransmittal } from '../../shared/reglas';
 import type { Destinatario, Documento, FechaISO, Transmittal, TransmittalInput } from '../../shared/tipos';
 import { escaparHtml, tablaHtml } from '../html';
 import { leerConfig } from '../repo/config';
@@ -20,6 +20,8 @@ export interface TransmittalDeps {
   generarPdf(d: DatosPdf): { url: string; blob: unknown };
   enviarCorreo(para: string, asunto: string, html: string, adjunto: unknown): void;
   conBloqueo<T>(fn: () => T): T;
+  /** Lanza un error si se agotó el cupo diario (protege la cuota de correo de la demo). */
+  reservarCupo?(): void;
 }
 
 const tablaTransmittals = (libro: LibroLike) => new Tabla<Transmittal>(hoja(libro, 'Transmittals'), ['fecha']);
@@ -30,6 +32,9 @@ export function listarTransmittals(libro: LibroLike): Transmittal[] {
 
 function validar(libro: LibroLike, input: TransmittalInput) {
   if (!input.codigos.length) throw new Error('Seleccione al menos un documento');
+  if (input.comentario.length > MAX_COMENTARIO) {
+    throw new Error(`El comentario no puede superar ${MAX_COMENTARIO} caracteres`);
+  }
   const cfg = leerConfig(libro);
   const email = input.destinatarioEmail.trim().toLowerCase();
   const destinatario = cfg.destinatarios.find((d) => d.email.trim().toLowerCase() === email);
@@ -71,6 +76,7 @@ export function emitirTransmittal(
 ): Transmittal {
   return deps.conBloqueo(() => {
     const { cfg, destinatario, documentos } = validar(libro, input);
+    deps.reservarCupo?.();
     const numero = siguienteNumeroTransmittal(listarTransmittals(libro).map((t) => t.numero));
     const datos: DatosPdf = {
       numero,

@@ -2,8 +2,25 @@
 // La usan las pruebas y el backend simulado del cliente.
 import type { LibroLike, RangeLike, SheetLike } from '../../server/repo/tabla';
 
+type Conversor = (v: unknown) => unknown;
+
+/** Sheets guarda "'texto" como texto literal, sin el apóstrofo. */
+const soloApostrofo: Conversor = (v) => (typeof v === 'string' && v.startsWith("'") ? v.slice(1) : v);
+
+/** Además imita las conversiones automáticas de Sheets al escribir texto. */
+const comoSheets: Conversor = (v) => {
+  if (typeof v !== 'string') return v;
+  if (v.startsWith("'")) return v.slice(1);
+  if (v.startsWith('=')) return '#ERROR!';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return new Date(`${v}T00:00:00-05:00`);
+  if (/^\d+\/\d+$/.test(v)) return new Date(`2026-${v.replace('/', '-')}T00:00:00-05:00`);
+  if (/^[+-]\d/.test(v)) return Number(v.replace(/\s/g, ''));
+  return v;
+};
+
 class RangoFake implements RangeLike {
   constructor(
+    private convertir: Conversor,
     private filas: unknown[][],
     private r: number,
     private c: number,
@@ -18,7 +35,7 @@ class RangoFake implements RangeLike {
   setValues(v: unknown[][]): RangeLike {
     v.forEach((fila, i) => {
       const destino = (this.filas[this.r - 1 + i] ??= []);
-      fila.forEach((valor, j) => (destino[this.c - 1 + j] = valor));
+      fila.forEach((valor, j) => (destino[this.c - 1 + j] = this.convertir(valor)));
     });
     return this;
   }
@@ -28,18 +45,21 @@ class RangoFake implements RangeLike {
 }
 
 class HojaFake implements SheetLike {
-  constructor(public filas: unknown[][]) {}
+  constructor(
+    public filas: unknown[][],
+    private convertir: Conversor,
+  ) {}
   private ancho(): number {
     return Math.max(0, ...this.filas.map((f) => f.length));
   }
   getDataRange(): RangeLike {
-    return new RangoFake(this.filas, 1, 1, Math.max(1, this.getLastRow()), Math.max(1, this.ancho()));
+    return new RangoFake(this.convertir, this.filas, 1, 1, Math.max(1, this.getLastRow()), Math.max(1, this.ancho()));
   }
   getRange(r: number, c: number, nr: number, nc: number): RangeLike {
-    return new RangoFake(this.filas, r, c, nr, nc);
+    return new RangoFake(this.convertir, this.filas, r, c, nr, nc);
   }
   appendRow(row: unknown[]): SheetLike {
-    this.filas.splice(this.getLastRow(), 0, [...row]);
+    this.filas.splice(this.getLastRow(), 0, row.map(this.convertir));
     return this;
   }
   getLastRow(): number {
@@ -50,10 +70,19 @@ class HojaFake implements SheetLike {
   }
 }
 
-export function crearLibroFake(
-  hojas: Record<string, unknown[][]>,
-): LibroLike & { datos(nombre: string): unknown[][] } {
-  const mapa = new Map(Object.entries(hojas).map(([n, f]) => [n, new HojaFake(f.map((x) => [...x]))]));
+type LibroFake = LibroLike & { datos(nombre: string): unknown[][] };
+
+export function crearLibroFake(hojas: Record<string, unknown[][]>): LibroFake {
+  return libro(hojas, soloApostrofo);
+}
+
+/** Como crearLibroFake, pero imita las conversiones automáticas de Sheets (fórmulas, fechas, números). */
+export function crearLibroFakeSheets(hojas: Record<string, unknown[][]>): LibroFake {
+  return libro(hojas, comoSheets);
+}
+
+function libro(hojas: Record<string, unknown[][]>, convertir: Conversor): LibroFake {
+  const mapa = new Map(Object.entries(hojas).map(([n, f]) => [n, new HojaFake(f.map((x) => [...x]), convertir)]));
   return {
     getSheetByName: (nombre) => mapa.get(nombre) ?? null,
     datos: (nombre) => {

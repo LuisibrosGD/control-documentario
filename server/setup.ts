@@ -31,6 +31,8 @@ function crearLibro(carpeta: GoogleAppsScript.Drive.Folder): GoogleAppsScript.Sp
 }
 
 function asegurarHojas(ss: GoogleAppsScript.Spreadsheet.Spreadsheet): void {
+  // Las fechas se leen en hora de Lima: la hoja debe guardarlas en la misma zona.
+  ss.setSpreadsheetTimeZone('America/Lima');
   for (const nombre of Object.keys(ENCABEZADOS) as NombreHoja[]) {
     const h = ss.getSheetByName(nombre) ?? ss.insertSheet(nombre);
     const enc = ENCABEZADOS[nombre] as readonly string[];

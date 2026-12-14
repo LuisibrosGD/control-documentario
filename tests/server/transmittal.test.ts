@@ -89,3 +89,25 @@ test('si falla el envío del correo no se registra el transmittal', () => {
   expect(listarTransmittals(libro)).toHaveLength(0);
   expect(listarDocumentos(libro)[0].estado).toBe('En elaboración');
 });
+
+test('respeta el cupo diario antes de generar el PDF', () => {
+  const { libro, deps, llamadas } = preparar();
+  let reservas = 0;
+  deps.reservarCupo = () => {
+    reservas++;
+    if (reservas > 1) throw new Error('Se alcanzó el límite diario de transmittals de la demo');
+  };
+  emitirTransmittal(libro, { codigos: ['DEM-EST-PL-001'], destinatarioEmail: DEST, comentario: '' }, 'u', hoy, deps);
+  expect(() => emitirTransmittal(libro, { codigos: ['DEM-ARQ-PL-002'], destinatarioEmail: DEST, comentario: '' }, 'u', hoy, deps)).toThrow(
+    'Se alcanzó el límite diario de transmittals de la demo',
+  );
+  expect(llamadas.pdf).toHaveLength(1);
+});
+
+test('rechaza comentarios de más de 500 caracteres', () => {
+  const { libro, deps, llamadas } = preparar();
+  expect(() => emitirTransmittal(libro, { codigos: ['DEM-EST-PL-001'], destinatarioEmail: DEST, comentario: 'x'.repeat(501) }, 'u', hoy, deps)).toThrow(
+    'El comentario no puede superar 500 caracteres',
+  );
+  expect(llamadas.pdf).toHaveLength(0);
+});

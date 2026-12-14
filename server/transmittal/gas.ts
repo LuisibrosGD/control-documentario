@@ -1,5 +1,9 @@
 // Implementación real con Docs, Drive y MailApp. Se verifica a mano tras desplegar.
+import { hoyISO } from '../fecha';
 import type { DatosPdf, TransmittalDeps } from './servicio';
+
+/** Máximo de transmittals por día: protege la cuota de correo de la cuenta (~100 destinatarios/día). */
+const CUPO_DIARIO = 20;
 
 function propiedad(nombre: string): string {
   const v = PropertiesService.getScriptProperties().getProperty(nombre);
@@ -9,7 +13,7 @@ function propiedad(nombre: string): string {
 
 export function conBloqueo<T>(fn: () => T): T {
   const lock = LockService.getScriptLock();
-  lock.waitLock(30000);
+  if (!lock.tryLock(30000)) throw new Error('El sistema está ocupado, intente de nuevo en unos segundos');
   try {
     return fn();
   } finally {
@@ -67,6 +71,15 @@ function enviarCorreo(para: string, asunto: string, html: string, adjunto: unkno
   });
 }
 
+function reservarCupo(): void {
+  const props = PropertiesService.getScriptProperties();
+  const clave = `CUPO_${hoyISO()}`;
+  const usados = Number(props.getProperty(clave) ?? '0');
+  if (usados >= CUPO_DIARIO) throw new Error('Se alcanzó el límite diario de transmittals de la demo');
+  for (const k of props.getKeys()) if (k.startsWith('CUPO_') && k !== clave) props.deleteProperty(k);
+  props.setProperty(clave, String(usados + 1));
+}
+
 export function depsGas(): TransmittalDeps {
-  return { generarPdf, enviarCorreo, conBloqueo };
+  return { generarPdf, enviarCorreo, conBloqueo, reservarCupo };
 }

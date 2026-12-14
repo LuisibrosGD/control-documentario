@@ -48,3 +48,14 @@ test('tabla vacía (solo encabezado) devuelve lista vacía', () => {
   const libro = crearLibroFake({ H: [['codigo', 'titulo']] });
   expect(new Tabla(libro.getSheetByName('H')!).todos()).toEqual([]);
 });
+
+test('texto que Sheets interpretaría (fórmulas, fracciones) se guarda y se lee literal', async () => {
+  const { crearLibroFakeSheets } = await import('../../shared/fakes/hoja');
+  const libro = crearLibroFakeSheets({ H: [['codigo', 'titulo', 'fecha']] });
+  const t = new Tabla<{ codigo: string; titulo: string; fecha: string }>(libro.getSheetByName('H')!, ['fecha']);
+  for (const titulo of ['=IMPORTXML("http://x","//a")', '1/2', '+51 999', '-3', '@x', "'citado"]) {
+    t.reemplazarTodo([]);
+    t.agregar({ codigo: 'X-1', titulo, fecha: '2026-12-14' });
+    expect(t.todos()[0]).toEqual({ codigo: 'X-1', titulo, fecha: '2026-12-14' });
+  }
+});

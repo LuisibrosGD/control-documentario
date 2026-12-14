@@ -2,6 +2,7 @@
 // global (ver scripts/build-server.mjs) y la web app la llama con google.script.run.
 import type { Api } from '../shared/api';
 import type { DocumentoCambios, DocumentoNuevo, TransmittalInput } from '../shared/tipos';
+import { puedeAdministrar } from './admin';
 import { libro, usuario } from './entorno';
 import { hoyISO } from './fecha';
 import { leerConfig } from './repo/config';
@@ -48,15 +49,30 @@ export function listarTransmittals() {
   return transmittal.listarTransmittals(libro());
 }
 
-export function setup() {
+type EventoDisparador = { triggerUid?: unknown } | undefined;
+
+function exigirAdmin(e: EventoDisparador): void {
+  const permitido = puedeAdministrar({
+    activo: Session.getActiveUser().getEmail(),
+    efectivo: Session.getEffectiveUser().getEmail(),
+    triggerUid: e?.triggerUid,
+    triggerIds: ScriptApp.getProjectTriggers().map((t) => t.getUniqueId()),
+  });
+  if (!permitido) throw new Error('Solo el dueño de la aplicación puede ejecutar esta función');
+}
+
+export function setup(e?: EventoDisparador) {
+  exigirAdmin(e);
   setupImpl();
 }
 
-export function restaurarDemo() {
+export function restaurarDemo(e?: EventoDisparador) {
+  exigirAdmin(e);
   conBloqueo(restaurarDemoImpl);
 }
 
-export function enviarAlertasDiarias() {
+export function enviarAlertasDiarias(e?: EventoDisparador) {
+  exigirAdmin(e);
   enviarAlertasDiariasImpl();
 }
 

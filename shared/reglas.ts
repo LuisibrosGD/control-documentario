@@ -4,6 +4,10 @@ const REGEX_CODIGO = /^[A-Z]{3}-(ARQ|EST|IIEE|IISS|IIMM)-(PL|MC|ET|MT)-\d{3}$/;
 const REGEX_FECHA = /^\d{4}-\d{2}-\d{2}$/;
 const ESTADOS_CERRADOS = ['Emitido', 'Anulado'];
 
+export const MAX_TITULO = 150;
+export const MAX_DESCRIPCION = 300;
+export const MAX_COMENTARIO = 500;
+
 export function normalizarCodigo(c: string): string {
   return c.trim().toUpperCase();
 }
@@ -25,6 +29,7 @@ export function validarDocumentoNuevo(d: DocumentoNuevo): string[] {
     if (m[2] !== d.tipo) errores.push('El tipo del código no coincide');
   }
   if (!d.titulo.trim()) errores.push('El título es obligatorio');
+  if (d.titulo.length > MAX_TITULO) errores.push(`El título no puede superar ${MAX_TITULO} caracteres`);
   if (!esFechaISO(d.fechaPrevista)) errores.push('Fecha prevista inválida');
   return errores;
 }

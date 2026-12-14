@@ -1,4 +1,12 @@
-import { normalizarCodigo, siguienteRevision, validarDocumentoNuevo } from '../../shared/reglas';
+import {
+  esFechaISO,
+  MAX_DESCRIPCION,
+  MAX_TITULO,
+  normalizarCodigo,
+  siguienteRevision,
+  validarDocumentoNuevo,
+} from '../../shared/reglas';
+import { ESTADOS } from '../../shared/tipos';
 import type {
   Documento,
   DocumentoCambios,
@@ -69,12 +77,27 @@ export function actualizarDocumento(
   hoy: FechaISO,
 ): Documento {
   const actual = buscar(libro, codigo);
-  if (cambios.responsable !== undefined) validarResponsable(libro, cambios.responsable);
-  if (cambios.titulo !== undefined && !cambios.titulo.trim()) throw new Error('El título es obligatorio');
   const permitido: DocumentoCambios = {};
   for (const k of ['titulo', 'estado', 'responsable', 'fechaPrevista', 'link'] as const) {
-    if (cambios[k] !== undefined) (permitido as Record<string, unknown>)[k] = cambios[k];
+    const v = cambios[k];
+    if (v === undefined) continue;
+    if (typeof v !== 'string') throw new Error(`Dato inválido: ${k}`);
+    (permitido as Record<string, string>)[k] = k === 'titulo' || k === 'link' ? v.trim() : v;
   }
+  if (permitido.titulo !== undefined) {
+    if (!permitido.titulo) throw new Error('El título es obligatorio');
+    if (permitido.titulo.length > MAX_TITULO) throw new Error(`El título no puede superar ${MAX_TITULO} caracteres`);
+  }
+  if (permitido.estado !== undefined) {
+    if (!(ESTADOS as readonly string[]).includes(permitido.estado)) throw new Error(`Estado inválido: ${permitido.estado}`);
+    if (permitido.estado === 'Emitido' && actual.estado !== 'Emitido') {
+      throw new Error('El estado Emitido se asigna al emitir un transmittal');
+    }
+  }
+  if (permitido.fechaPrevista !== undefined && !esFechaISO(permitido.fechaPrevista)) {
+    throw new Error('Fecha prevista inválida');
+  }
+  if (permitido.responsable !== undefined) validarResponsable(libro, permitido.responsable);
   const doc: Documento = { ...actual, ...permitido, actualizado: hoy };
   guardar(libro, doc);
   return doc;
@@ -91,6 +114,9 @@ export function nuevaRevision(
   const actual = buscar(libro, codigo);
   if (actual.estado === 'Anulado') throw new Error('No se puede revisar un documento anulado');
   if (!descripcion.trim()) throw new Error('Describa el cambio de la revisión');
+  if (descripcion.length > MAX_DESCRIPCION) {
+    throw new Error(`La descripción no puede superar ${MAX_DESCRIPCION} caracteres`);
+  }
   const doc: Documento = {
     ...actual,
     revision: siguienteRevision(actual.revision, aConstruccion),

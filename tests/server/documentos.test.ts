@@ -98,3 +98,44 @@ test('leerConfig arma proyecto, responsables y destinatarios', () => {
   expect(cfg.responsables.map((r) => r.nombre)).toEqual(['Ana Torres', 'Luis Rojas']);
   expect(cfg.destinatarios[0]).toEqual({ nombre: 'Supervisión', empresa: 'Supervisora Demo', email: 'dueno@example.com' });
 });
+
+describe('actualizarDocumento valida lo que llega del cliente', () => {
+  const preparar = () => {
+    const libro = libroNuevo();
+    crearDocumento(libro, nuevo('DEM-EST-PL-001'), 'u', hoy);
+    return libro;
+  };
+  test('estado inexistente', () => {
+    expect(() => actualizarDocumento(preparar(), 'DEM-EST-PL-001', { estado: 'xyz' as never }, hoy)).toThrow('Estado inválido: xyz');
+  });
+  test('fecha inválida', () => {
+    expect(() => actualizarDocumento(preparar(), 'DEM-EST-PL-001', { fechaPrevista: 'mañana' }, hoy)).toThrow('Fecha prevista inválida');
+  });
+  test('Emitido solo se asigna con un transmittal', () => {
+    expect(() => actualizarDocumento(preparar(), 'DEM-EST-PL-001', { estado: 'Emitido' }, hoy)).toThrow(
+      'El estado Emitido se asigna al emitir un transmittal',
+    );
+  });
+  test('título demasiado largo', () => {
+    expect(() => actualizarDocumento(preparar(), 'DEM-EST-PL-001', { titulo: 'x'.repeat(151) }, hoy)).toThrow(
+      'El título no puede superar 150 caracteres',
+    );
+  });
+  test('valores que no son texto', () => {
+    expect(() => actualizarDocumento(preparar(), 'DEM-EST-PL-001', { titulo: 5 as never }, hoy)).toThrow('Dato inválido: titulo');
+  });
+});
+
+test('crear rechaza títulos de más de 150 caracteres', () => {
+  expect(() => crearDocumento(libroNuevo(), nuevo('DEM-EST-PL-001', { titulo: 'x'.repeat(151) }), 'u', hoy)).toThrow(
+    'El título no puede superar 150 caracteres',
+  );
+});
+
+test('nuevaRevision rechaza descripciones de más de 300 caracteres', () => {
+  const libro = libroNuevo();
+  crearDocumento(libro, nuevo('DEM-EST-PL-001'), 'u', hoy);
+  expect(() => nuevaRevision(libro, 'DEM-EST-PL-001', 'x'.repeat(301), false, 'u', hoy)).toThrow(
+    'La descripción no puede superar 300 caracteres',
+  );
+});
