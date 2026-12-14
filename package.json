@@ -11,7 +11,7 @@
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.server.json",
     "push": "npm run build && clasp push -f",
-    "deploy": "npm run push && clasp deploy"
+    "deploy": "npm run push && clasp update-deployment AKfycbzmR1WMjSDnjTbjdYVDmGbqCG4JXlZsBTWOpBLTPb3XT5MtXXhhdUpy2XMdxVjdlPxu -d \"actualización\""
   },
   "keywords": [],
   "author": "",

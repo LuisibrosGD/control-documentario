@@ -2,7 +2,7 @@
 
 Una web app para la oficina técnica de un proyecto de edificación: registra planos y documentos con sus revisiones, emite **transmittals en PDF** que se envían por correo y avisa cada mañana a cada responsable de sus **documentos atrasados**.
 
-> **Demo:** _(link `/exec` del despliegue)_ — usa datos ficticios. Los correos solo llegan al dueño de la demo, y los datos se restauran cada noche.
+> **Demo:** https://script.google.com/macros/s/AKfycbzmR1WMjSDnjTbjdYVDmGbqCG4JXlZsBTWOpBLTPb3XT5MtXXhhdUpy2XMdxVjdlPxu/exec — usa datos ficticios. Los correos solo llegan al dueño de la demo, y los datos se restauran cada noche.
 
 ![Registro de documentos](docs/capturas/registro.jpg)
 
@@ -70,7 +70,9 @@ Para desplegarlo en tu cuenta:
 3. `npx clasp create --type standalone --title "Control Documentario Demo" --rootDir dist`
 4. `npm run push`
 5. `npx clasp open-script` → ejecuta la función **`setup`** y acepta los permisos.
-6. `npx clasp deploy --description "v1"` → abre la URL `/exec`.
+6. `npx clasp create-deployment --description "v1"` → abre la URL `/exec`.
+
+Para publicar cambios en la misma URL: cambia el ID en el script `deploy` de `package.json` por el de tu despliegue y ejecuta `npm run deploy`.
 
 ## Pruebas
 
